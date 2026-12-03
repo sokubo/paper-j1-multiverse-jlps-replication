@@ -1,0 +1,50 @@
+== j1_decomp_v14: within/between-graph decomposition, candidate set W1-W8 (paper v1.4) ==
+
+Per candidate graph (licensed specifications only; sd_model with n - 1 as in dagmv; var_n = v_g divided by n_g):
+ graph n_specs   mean sd_model mean_se sign_stab sig_rate robust_ratio
+    W1       1 0.5408  0.00000  0.0153         1        1        35.36
+    W2       2 0.5334  0.01050  0.0153         1        1        28.73
+    W3       1 0.5464  0.00000  0.0153         1        1        35.71
+    W4       2 0.5389  0.01060  0.0153         1        1        28.90
+    W6       2 0.5436  0.00399  0.0153         1        1        34.39
+    W7       4 0.5361  0.00920  0.0153         1        1        30.01
+    W5       0     NA       NA      NA        NA       NA           NA
+    W8       0     NA       NA      NA        NA       NA           NA
+     var_n
+ 0.000e+00
+ 5.510e-05
+ 0.000e+00
+ 5.657e-05
+ 7.947e-06
+ 6.351e-05
+        NA
+        NA
+
+Labels:
+  W1: grades = confounder (R = G*), marriage = collider
+  W2: grades = confounder (R = G*), marriage = precision
+  W3: report = descendant of attainment, marriage = collider
+  W4: report = descendant of attainment, marriage = precision
+  W6: grades optional (no G*->Y, no contamination), marriage = collider
+  W7: grades optional, marriage = precision
+  W5: mixed (G*->Y and contamination): not identified
+  W8: confounder with error-laden report: not identified
+
+Not identified by adjustment (excluded from rho, weights renormalised over the identified graphs): W5, W8
+
+rho at equal weights over W1-W4, W6, W7: 0.3857   (within 3.05208e-05, between 1.91649e-05, total 4.96857e-05)
+rho over W1-W4 only (paper v1.3): 0.4381212
+rho bounds, every identified graph weight >= 0.05: [0.1087, 0.6313]
+rho bounds, every identified graph weight >= 0.10: [0.2226, 0.5437]
+rho under Dirichlet(1) weights (50,000 draws, seed 20261201): 5th 0.172, 50th 0.359, 95th 0.553
+
+Implicit weights of the unique licensed specifications at equal graph weights:
+  grades = 0.3750
+  married;grades = 0.1250
+  (none) = 0.3750
+  married = 0.1250
+
+Paired-bootstrap contrasts (results/j1_bootstrap.csv; the within-W6/W7 disagreement is the grades-vs-none contrast):
+                quantity       point          se        q025        q975
+     delta_W34_minus_W12 0.005589164 0.001481536 0.002877042 0.008712829
+ delta_none_minus_grades 0.005638140 0.001492232 0.002901747 0.008712224

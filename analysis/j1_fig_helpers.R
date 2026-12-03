@@ -1,4 +1,4 @@
-# j1_fig_helpers.R (v1.0, 2026-09-20: 凡例の用語を「許容」・「回顧報告=到達地位の子孫」に統一; v1.1, 2026-09-23: 図の来歴の記録を追加、描画は不変) — 図の描画関数(個票不要: 集計値 j1_specs.csv / j1_unlicensed.csv だけで描ける)。
+# j1_fig_helpers.R (v1.0, 2026-09-20: 凡例の用語を「許容」・「回顧報告=到達地位の子孫」に統一; v1.1, 2026-09-23: 図の来歴の記録を追加、描画は不変; v1.2, 2026-12-01: 原稿 v1.3 の用語に合わせて図 2 の凡例と横軸名を直した〔「どの候補グラフも許容しない」「素朴なマルチバースの平均」「許容仕様の平均」、読点「，」、横軸名のセミコロンを除く〕。数値と描き方は不変; v1.3, 2026-12-01: 独立の照合と模擬査読の指摘で、グラフ間でプールした「許容仕様の平均」の実線を外し〔本文の読み方は「プールせずにグラフごとに報告」〕、凡例を「W1 または W2 が許容」「W3 または W4 が許容」に〔四角・三角の 2 点目は W2・W4 だけが許容する〕。licensed_mean の引数は互換のため残す; v1.4, 2026-12-01: 原稿 v1.4 の図表の大きさ(SO「J2の図表のサイズ感を参考に…図2は600」)に合わせ、図 2 を 7.5×3.9 in(旧 5.6 in)の横長にし、凡例を左上へ移した〔下段の点と重ならないように〕。数値・記号・凡例の文言は不変) — 図の描画関数(個票不要: 集計値 j1_specs.csv / j1_unlicensed.csv だけで描ける)。
 # j1_jlps_application.R(ローカル実行)と j1_make_figures.R(results/ の集計値から再描画)の双方から source される。
 j1_dev <- function(f, w, h) {
   if (requireNamespace("ragg", quietly = TRUE)) ragg::agg_png(f, width = w, height = h, units = "in", res = 300)
@@ -6,7 +6,7 @@ j1_dev <- function(f, w, h) {
 }
 j1_font <- function() if (Sys.info()[["sysname"]] == "Darwin") "Hiragino Sans" else "Noto Sans CJK JP"
 
-## 図 2: 仕様曲線(上段: 推定値と 95% 区間、下段: 統制変数の投入マトリクス)。形状で世界を区別し、モノクロ印刷でも読める。
+## 図 2: 仕様曲線(上段: 推定値と 95% 区間、下段: 統制変数の投入マトリクス)。形状で候補グラフを区別し、モノクロ印刷でも読める。
 j1_draw_specmap <- function(fits, naive_mean, licensed_mean, file, n_label = NULL) {
   o <- order(fits$estimate); f2 <- fits[o, ]; K <- nrow(f2)
   lic <- f2$licensed_by; is12 <- grepl("W1|W2", lic); is34 <- grepl("W3|W4", lic)
@@ -14,27 +14,27 @@ j1_draw_specmap <- function(fits, naive_mean, licensed_mean, file, n_label = NUL
   pchs <- ifelse(lic == "none", 1, ifelse(is12, 15, 17))
   vars <- c(occ = "職業", firm = "企業規模", regular = "雇用形態", married = "婚姻", grades = "中学成績")
   inc <- sapply(names(vars), function(v) vapply(strsplit(f2$ctrl, ";"), function(s) v %in% s, TRUE))
-  j1_dev(file, 7.5, 5.6); on.exit(dev.off())
-  layout(matrix(1:2), heights = c(3, 1.35)); fam <- j1_font()
+  j1_dev(file, 7.5, 3.9); on.exit(dev.off())
+  layout(matrix(1:2), heights = c(2.55, 1.35)); fam <- j1_font()
   par(family = fam, mar = c(0.6, 4.2, 1.2, 1))
   plot(seq_len(K), f2$estimate, pch = pchs, col = cols, cex = ifelse(pchs == 1, 1, 1.25), lwd = 1.5,
        ylim = range(c(f2$estimate - 1.96 * f2$se, f2$estimate + 1.96 * f2$se)), xlim = c(0.5, K + 0.5),
        xlab = "", ylab = "大学在籍の係数(対数所得)", xaxt = "n")
   arrows(seq_len(K), f2$estimate - 1.96 * f2$se, seq_len(K), f2$estimate + 1.96 * f2$se, angle = 90, code = 3, length = 0.02, col = cols)
-  abline(h = naive_mean, lty = 2); abline(h = licensed_mean, lty = 1, col = "grey30")
-  legend("bottomright", bty = "n", cex = .78, pch = c(15, 17, 1, NA, NA), lty = c(NA, NA, NA, 2, 1), col = c("#2166ac", "#b2182b", "grey55", "black", "grey30"),
-         legend = c("W1・W2 が許容(成績=交絡, R=G*)", "W3・W4 が許容(回顧報告=到達地位の子孫)", "どの世界も許容しない(媒介変数を統制)", "素朴な多元宇宙の平均", "許容された仕様の平均"))
+  abline(h = naive_mean, lty = 2)
+  legend("topleft", bty = "n", cex = .78, pch = c(15, 17, 1, NA), lty = c(NA, NA, NA, 2), col = c("#2166ac", "#b2182b", "grey55", "black"),
+         legend = c("W1 または W2 が許容(成績=交絡，R=G*)", "W3 または W4 が許容(回顧報告=到達地位の子孫)", "どの候補グラフも許容しない(媒介変数を統制)", "素朴なマルチバースの平均"))
   if (!is.null(n_label)) mtext(n_label, side = 3, adj = 1, cex = .7, line = 0.1)
   par(mar = c(2.6, 4.2, 0.2, 1))
   plot(NA, xlim = c(0.5, K + 0.5), ylim = c(0.5, length(vars) + 0.5), xlab = "", ylab = "", xaxt = "n", yaxt = "n", bty = "n")
   axis(2, at = rev(seq_along(vars)), labels = vars, las = 1, cex.axis = .72, tick = FALSE, line = -0.5)
   for (j in seq_along(vars)) { y <- length(vars) + 1 - j
     points(seq_len(K), rep(y, K), pch = ifelse(inc[, j], 16, 1), cex = ifelse(inc[, j], 0.9, 0.35), col = ifelse(inc[, j], "black", "grey70")) }
-  axis(1, at = c(1, seq(5, K, 5)), cex.axis = .7, mgp = c(2, 0.4, 0)); mtext("仕様(推定値の昇順; ●=統制変数を投入)", side = 1, line = 1.6, cex = .75)
+  axis(1, at = c(1, seq(5, K, 5)), cex.axis = .7, mgp = c(2, 0.4, 0)); mtext("仕様(推定値の昇順，●は投入した統制変数)", side = 1, line = 1.6, cex = .75)
   invisible(file)
 }
 
-## 図 1: 雛形 1 の三つの候補世界(成績=交絡 R=G* / 回顧報告=到達地位の子孫 / 混合)。G* は点線の円(潜在)。婚姻は省略。
+## 図 1: 雛形 1 の三つの候補グラフ(成績=交絡 R=G* / 回顧報告=到達地位の子孫 / 混合)。G* は点線の円(潜在)。婚姻は省略。
 j1_draw_dag <- function(file) {
   j1_dev(file, 7.5, 2.6); on.exit(dev.off())
   par(mfrow = c(1, 3), family = j1_font(), mar = c(0.3, 0.3, 1.6, 0.3), xpd = NA)

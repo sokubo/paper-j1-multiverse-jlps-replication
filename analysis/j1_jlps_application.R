@@ -11,6 +11,11 @@
 #    ブートストラップの n_success を標本・統計量ごとの有限反復数に(旧 v3 はプール 32 仕様の成功数を全行に複写)、
 #    成績を 4 自由度のカテゴリ変数にした認可 4 仕様の感度と対応のあるブートストラップ(R3-O1; 中澤 2022 p. 496 の等間隔性への注意)。
 #    推定の定義・乱数種・既存の出力列は不変(v3 = j1_jlps_application_v3_backup.R)。
+# v5(2026-12-02、原稿 v1.4 の点検 B): 許容される 4 仕様を男女別に推定する j1_by_sex.csv を末尾に追加した(同じ分析標本を性別で分け、
+#    性別のダミーを除いた同じ OLS と HC1)。乱数を使わず、既存の出力はすべて v4 と同じ(v4 = j1_jlps_application_v4_backup.R)。
+# v6(2026-12-03、点検 B の続き): 男女別の 4 仕様について、成績の統制による差と婚姻の投入による差のブートストラップ区間を
+#    j1_by_sex_boot.csv に書く((b) と同じ lm.fit と層化の再抽出を男女別に行う。乱数種は SEED に戻してから使う)。
+#    ほかの出力を書き終えた後で乱数を使うので、既存の出力はすべて v5 と同じ(v5 = j1_jlps_application_v5_backup.R)。
 suppressMessages({ library(data.table); library(dagmv) })
 args <- commandArgs(trailingOnly = TRUE)
 infile <- if (length(args) >= 1) args[1] else "synthetic/j1_synth_wide.rds"
@@ -379,6 +384,36 @@ fwrite(cal, file.path(outdir, "j1_measurement_calibration.csv")); cat("\nmeasure
 ## ---- figures: specification curve with inclusion matrix (from aggregates), and the DAG figure (no data) ----
 j1_draw_specmap(fits, unl$naive_mean, unl$licensed_mean, file.path(outdir, "j1_fig_specmap.png"), n_label = sprintf("N = %s", format(nrow(d), big.mark = ",")))
 j1_draw_dag(file.path(outdir, "j1_fig_dag.png"))
+## ---- (v5) by sex: the four licensed specifications on the same analysis sample, fitted separately for men and women ----
+## same OLS and HC1 as fit_spec() with the female dummy dropped from the baseline controls (it is constant within a sex);
+## no random numbers, so every earlier output is unchanged. Aggregates only; a sex with fewer than MIN_CELL rows is not written.
+fit_spec_bl <- function(s, data, bl) { rhs <- c("univ", sapply(c(bl, s), term))
+  m <- lm(as.formula(paste("linc ~", paste(rhs, collapse = "+"))), data); cs <- hc1(m, "univ"); c(cs[1], cs[2]) }
+bysex <- rbindlist(lapply(c(0L, 1L), function(fx) { dx <- d[female == fx]; if (nrow(dx) < MIN_CELL) return(NULL)
+  r <- t(sapply(lic_specs, fit_spec_bl, data = dx, bl = setdiff(baselines, "female")))
+  data.table(sex = if (fx == 1L) "women" else "men", n = nrow(dx), univ_share = round(mean(dx$univ), 3), married_share = round(mean(dx$married), 3),
+             ctrl = lic_lab, estimate = r[, 1], se = r[, 2]) }))
+fwrite(bysex, file.path(outdir, "j1_by_sex.csv")); cat("\nby sex (licensed specifications, HC1):\n"); print(bysex)
+## ---- (v6) by sex: bootstrap of the within-sex contrasts of the licensed specifications ----
+## same lm.fit engine and the same resampling as (b) (persons resampled within cohort strata), run separately for men and women with the
+## female dummy dropped. The seed is reset to SEED here, after every other output has been written, so all earlier outputs are unchanged.
+## Aggregates only; a sex with fewer than MIN_CELL rows is skipped (as in v5).
+lic_cols_sex <- lapply(lic_specs, cols_for, bl = setdiff(baselines, "female"))
+bysex_boot <- rbindlist(lapply(c(0L, 1L), function(fx) { rows_s <- which(d$female == fx); if (length(rows_s) < MIN_CELL) return(NULL)
+  lab_s <- if (fx == 1L) "women" else "men"; p0 <- est_specs(rows_s, lic_cols_sex)
+  eng <- max(abs(p0 - bysex[sex == lab_s, estimate])); cat(sprintf("by-sex bootstrap engine check (%s): max |lm.fit - HC1 fit| = %.2e\n", lab_s, eng))
+  set.seed(SEED); idx_s <- split(rows_s, d$cohort[rows_s]); bsx <- matrix(NA_real_, B_BOOT, 4, dimnames = list(NULL, lic_lab))
+  for (b in seq_len(B_BOOT)) bsx[b, ] <- est_specs(unlist(lapply(idx_s, function(ix) sample(ix, length(ix), replace = TRUE)), use.names = FALSE), lic_cols_sex)
+  out <- rbindlist(list(cbind(sex = lab_s, quantity = "delta_none_minus_grades", summ(bsx[, "(none)"] - bsx[, "grades"], p0[1] - p0[3])),
+                        cbind(sex = lab_s, quantity = "delta_married_minus_marriedGrades", summ(bsx[, "married"] - bsx[, "married;grades"], p0[2] - p0[4])),
+                        cbind(sex = lab_s, quantity = "delta_married_noGrades", summ(bsx[, "married"] - bsx[, "(none)"], p0[2] - p0[1])),
+                        cbind(sex = lab_s, quantity = "delta_married_grades", summ(bsx[, "married;grades"] - bsx[, "grades"], p0[4] - p0[3])),
+                        cbind(sex = lab_s, quantity = "mu_none", summ(bsx[, "(none)"], p0[1])), cbind(sex = lab_s, quantity = "mu_grades", summ(bsx[, "grades"], p0[3]))))
+  out[, engine_check := eng]; out }))
+bysex_boot[, B := B_BOOT]; bysex_boot[, seed := SEED]
+bysex_boot[, ci_method := "percentile (q025, q975); se = bootstrap SD; persons resampled within cohort strata, separately by sex"]
+fwrite(bysex_boot, file.path(outdir, "j1_by_sex_boot.csv")); cat("\nby sex, bootstrap of the contrasts (licensed specifications):\n")
+print(bysex_boot[, .(sex, quantity, point = round(point, 4), se = round(se, 4), q025 = round(q025, 4), q975 = round(q975, 4), p_le0)])
 writeLines(c(capture.output(sessionInfo()), "", paste("run:", format(Sys.time(), "%Y-%m-%d %H:%M")), paste("B =", B_BOOT, " seed =", SEED, " MIN_CELL =", MIN_CELL)),
            file.path(outdir, "j1_sessionInfo.txt"))
 cat("done ->", outdir, "\n")

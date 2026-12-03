@@ -1,6 +1,6 @@
 R version 4.6.0 (2026-04-24)
 Platform: aarch64-apple-darwin23
-Running under: macOS Sequoia 15.7.3
+Running under: macOS 27.0.1
 
 Matrix products: default
 BLAS:   /Library/Frameworks/R.framework/Versions/4.6/Resources/lib/libRblas.0.dylib 
@@ -22,5 +22,5 @@ loaded via a namespace (and not attached):
 [1] compiler_4.6.0    cli_3.6.6         ragg_1.5.2        textshaping_1.0.5
 [5] lifecycle_1.0.5   rlang_1.2.0       systemfonts_1.3.2
 
-run: 2026-09-23 18:32
+run: 2026-12-03 02:17
 B = 500  seed = 20260905  MIN_CELL = 10
